@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortaí: ache os melhores cortes</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, sans-serif; background: #111018; color: #f4f2fa; max-width: 640px; margin: auto; padding: 24px 16px; }
+  h1 { margin-bottom: 4px; }
+  input, textarea, button { box-sizing: border-box; width: 100%; font: inherit; border-radius: 10px; padding: 12px; margin-top: 12px; }
+  input, textarea { background: #1d1b28; color: inherit; border: 1px solid #38354a; }
+  button { background: #7c5cff; color: #fff; border: 0; font-weight: 600; }
+  button:disabled { opacity: .5; }
+  #resultado { white-space: pre-wrap; line-height: 1.5; margin-top: 20px; }
+</style>
+</head>
+<body>
+  <h1>✂️ Cortaí</h1>
+  <p>Cole a transcrição (com os tempos) e receba os 3 melhores cortes.</p>
+  <input id="chave" type="password" placeholder="Sua chave da API do Gemini">
+  <textarea id="texto" rows="10" placeholder="0:00 Fala, pessoal..."></textarea>
+  <button id="botao">Achar cortes</button>
+  <div id="resultado" aria-live="polite"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const URL_API = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
+
+$("botao").onclick = async () => {
+  const chave = $("chave").value.trim();
+  const texto = $("texto").value.trim();
+  if (!chave || !texto) {
+    $("resultado").textContent = "Preencha a chave e a transcrição.";
+    return;
+  }
+  $("botao").disabled = true;
+  $("resultado").textContent = "Analisando...";
+
+  const pedido = "Você é editor de cortes para TikTok e Reels. Na transcrição abaixo, escolha os 3 melhores trechos de 30 a 60 segundos. Para cada um, dê: início e fim, um título chamativo e o motivo. Use só tempos que existem na transcrição. Responda em português, sem markdown.\n\nTranscrição:\n" + texto;
+
+  try {
+    const resposta = await fetch(URL_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": chave },
+      body: JSON.stringify({ contents: [{ parts: [{ text: pedido }] }] })
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) throw new Error(dados.error?.message || resposta.status);
+    $("resultado").textContent = dados.candidates[0].content.parts.map(p => p.text || "").join("");
+  } catch (erro) {
+    $("resultado").textContent = "Deu erro: " + erro.message + "\nSe for limite ou servidor cheio, tente de novo em um minuto.";
+  }
+  $("botao").disabled = false;
+};
+</script>
+</body>
+</html>
